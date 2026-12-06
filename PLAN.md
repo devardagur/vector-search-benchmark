@@ -1,0 +1,170 @@
+# Plan: Vector Search Benchmark (Qdrant)
+
+## Goal
+
+Answer four practical questions about vector search with measured, reproducible numbers,
+on a 16 GB Apple Silicon laptop:
+
+1. **Scale** – Search slows down as data grows. How much faster is HNSW than brute force?
+2. **Speed vs. accuracy** – How do `m`, `ef_construct` and `hnsw_ef` trade recall for speed?
+3. **Memory** – How much RAM do scalar / binary quantization save, and what does rescoring win back?
+4. **Dimensions** – Do we need all 1536 dimensions, or are 1024 / 512 / 256 enough?
+
+This compares configurations of **one engine (Qdrant)**, not different databases.
+
+## Fixed choices
+
+| Item | Choice |
+|---|---|
+| Engine | Qdrant (Docker, pinned version) |
+| Dataset | `Qdrant/dbpedia-entities-openai3-text-embedding-3-large-1536-1M` |
+| Embedding model | OpenAI `text-embedding-3-large`, 1536 dims |
+| Distance | Cosine (vectors are normalized) |
+| Queries | 1,000 generated queries, embedded with the same model |
+| Ground truth | Exact top-100 neighbors, always computed at 1536 dims |
+| Scale steps | 10K → 100K → 1M |
+| Lower dimensions | Truncate 1536-dim vectors + re-normalize (Matryoshka); no re-embedding |
+| Client | Single client, sequential queries, `qdrant-client` over gRPC |
+| Tooling | Python + `uv`, `docker-compose`, matplotlib |
+| Language | English everywhere (code, README, blog) |
+
+## Repository layout
+
+```
+vector-search-benchmark/
+├── README.md               # results summary, how to reproduce
+├── PLAN.md                 # this file
+├── pyproject.toml
+├── docker-compose.yml      # Qdrant, pinned version, memory limit
+├── .gitignore              # data/, qdrant_storage/
+├── bench/                  # shared code (small modules, no framework)
+│   ├── config.py           # paths only
+│   ├── data.py             # load vectors, subsets, truncation
+│   ├── qdrant.py           # create collection, upload, wait for index
+│   └── measure.py          # run queries, recall, latency stats
+├── prepare/                # run once, in order
+│   ├── download_data.py
+│   ├── embed_queries.py
+│   └── ground_truth.py
+├── experiments/            # parameter grid at the top of each file
+│   ├── e1_scale.py
+│   ├── e2_hnsw.py
+│   ├── e3_quantization.py
+│   ├── e4_dimensions.py
+│   └── plots.py
+├── queries/                # committed
+│   ├── queries.jsonl       # id, text, type
+│   ├── embeddings.npy      # 1000 x 1536 float32 (~6 MB)
+│   └── ground_truth_{10k,100k,1m}.npy   # 1000 x 100 int32 (~400 KB each)
+├── results/                # committed, per experiment: eN_name.csv + eN_name.png
+└── data/                   # NOT committed, downloaded dataset + .npy vectors
+```
+
+Conventions:
+
+- Run everything as modules from the repo root, e.g.
+  `uv run python -m prepare.download_data` or `uv run python -m experiments.e1_scale`.
+  The repo root is then on the import path, so `import bench` works without packaging.
+- Script names match experiment names (E1 → `e1_scale.py`).
+- `bench/config.py` holds paths only; each experiment's parameter grid lives at the top of its own file.
+- Running and plotting are separate: `plots.py` reads the CSVs, so figures can be redrawn without re-running.
+
+## Data preparation
+
+- Download the dataset from Hugging Face, keep `_id`, `title`, `text` and the embedding column.
+- Save vectors once as a single `float32` `.npy` file (1M × 1536 ≈ 6.1 GB), read with memmap.
+- Subsets: one fixed random permutation (seed 42); 10K / 100K / 1M are prefixes of it,
+  so smaller subsets are contained in larger ones.
+- Lower dimensions: `v[:, :d]` then L2-normalize, computed on the fly.
+
+## Queries
+
+- 1,000 queries are generated with an LLM (Claude) to match DBpedia entities, with a mix of types:
+  short keyword (`"german football club 19th century"`), natural question,
+  and longer descriptive queries.
+- `prepare/embed_queries.py` embeds them with `text-embedding-3-large` (`dimensions=1536`).
+  Needs `OPENAI_API_KEY`; cost is a few cents. Run once, results are committed,
+  so others can reproduce without an API key.
+
+## Ground truth
+
+- Exact top-100 by dot product, computed in numpy in chunks (memory-safe on 16 GB).
+- One file per subset size. Always uses 1536-dim vectors, also for the dimension experiment.
+
+## Measurement protocol (all experiments)
+
+- Wait until the collection status is green (indexing finished) before measuring.
+- 1 warm-up pass over all queries, then 3 measured passes.
+- Latency: client-side `time.perf_counter()` per query → p50 / p95 / p99 in ms.
+- QPS: queries / total wall time of a pass (single client).
+- Recall@10: overlap of returned top-10 with ground-truth top-10.
+- Build time: upload start → index green.
+- RAM: Qdrant's resident memory from its `/metrics` endpoint after warm-up
+  (to be verified in step 1; fallback: `docker stats`), plus a theoretical estimate.
+- Each result row records the Qdrant version and hardware.
+
+### Result row (CSV columns)
+
+`experiment, n, dims, m, ef_construct, hnsw_ef, quantization, on_disk, rescore, oversampling,
+recall_at_10, p50_ms, p95_ms, p99_ms, qps, build_s, ram_mb`
+
+## Experiments
+
+### E1 – Scale: brute force vs. HNSW (question 1)
+
+- Sizes: 10K, 100K, 1M.
+- Configs: brute force (`exact=True`) vs. HNSW with Qdrant defaults.
+- Figure: latency vs. dataset size, one line per method (recall shown as label).
+
+### E2 – HNSW parameters (question 2)
+
+- Grid on **100K**: `m` ∈ {8, 16, 32, 64} × `ef_construct` ∈ {64, 128, 256}
+  = 12 builds; each searched with `hnsw_ef` ∈ {16, 32, 64, 128, 256, 512}.
+- Confirm on **1M** with 2–3 chosen builds (1M builds are too slow for the full grid).
+- Figures: recall vs. QPS curve per build; build time vs. `m` / `ef_construct`.
+
+### E3 – Quantization and rescoring (question 3)
+
+- Size: 1M, HNSW params picked from E2.
+- Configs:
+  - float32, all in RAM (baseline; close to the 16 GB limit)
+  - scalar int8, quantized in RAM, originals on disk
+  - binary, quantized in RAM, originals on disk
+- Quantized configs searched with `rescore` ∈ {off, on} × `oversampling` ∈ {1, 2, 4}.
+- Figure: RAM vs. recall, latency as a third dimension (label or second panel).
+
+### E4 – Dimensions (question 4)
+
+- Size: 1M, same HNSW params, float32.
+- Dims: 1536, 1024, 512, 256. Recall measured against the 1536-dim ground truth.
+- Figure: recall and RAM vs. dimensions.
+
+## Steps
+
+Each step ends with something committed and checked before moving on.
+
+| # | Step | Output | Done when |
+|---|---|---|---|
+| 0 | Repo setup | own `git init`, `pyproject.toml`, `docker-compose.yml`, `.gitignore` | Qdrant runs, client connects |
+| 1 | Data + queries + ground truth | `data/`, `queries/` (incl. ground truth) | Shapes correct, vectors normalized, RAM metric source verified |
+| 2 | E1 scale | `results/e1_scale.csv` | Brute force recall = 1.0 |
+| 3 | E2 HNSW params | `results/e2_hnsw.csv` | Recall/QPS curve looks sane |
+| 4 | E3 quantization | `results/e3_quantization.csv` | RAM drop measured, not only estimated |
+| 5 | E4 dimensions | `results/e4_dimensions.csv` | All 4 dims measured |
+| 6 | Plots + README | `results/*.png`, README results | Reproducible from a clean clone |
+
+## Constraints and risks
+
+- **RAM (16 GB):** set Docker Desktop memory to ~10–12 GB. The float32 1M baseline is close to
+  the limit; this is part of the story for E3.
+- **Disk:** dataset download + `.npy` + Qdrant storage need roughly 25–30 GB of free space.
+- **Time:** a 1M HNSW build may take tens of minutes on a laptop; hence the full E2 grid runs on 100K.
+- **Docker on macOS:** runs in a VM, so absolute latencies are higher than on Linux.
+  Relative comparisons stay valid; the README will say so.
+- **On-disk vectors:** rescoring reads originals from disk; page cache affects latency.
+  Warm-up pass handles this, and the README will note it.
+
+## Out of scope
+
+- Other vector databases, product quantization, concurrent load tests,
+  filtered search, cloud hardware.
