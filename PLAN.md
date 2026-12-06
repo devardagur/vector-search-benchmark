@@ -38,6 +38,7 @@ vector-search-benchmark/
 ├── pyproject.toml          # dependencies, locked in uv.lock
 ├── docker-compose.yml      # Qdrant, pinned version
 ├── .gitignore              # data/, qdrant_storage/, .venv/, .env
+├── .env.example            # template for .env (OPENAI_API_KEY)
 ├── bench/                  # shared code (small modules, no framework)
 │   ├── config.py           # paths only
 │   ├── data.py             # load vectors, subsets, truncation
@@ -94,7 +95,7 @@ Conventions:
   Short, broad queries have many near-equal neighbours, which is what makes
   approximate search hard; documents reused as queries would make it look too easy.
 - `prepare/embed_queries.py` embeds them with `text-embedding-3-large` (`dimensions=1536`).
-  Needs `OPENAI_API_KEY`; cost is a few cents. Run once, results are committed,
+  Needs `OPENAI_API_KEY`; ~12K tokens, well under one cent. Run once, results are committed,
   so others can reproduce without an API key.
 
 ## Ground truth

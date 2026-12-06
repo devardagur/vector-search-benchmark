@@ -31,4 +31,4 @@ uv run python -m experiments.e1_scale
 
 - Apple Silicon, 16 GB RAM; Qdrant runs in Docker Desktop (set its memory to ~10–12 GB).
 - Qdrant server version is pinned in `docker-compose.yml`; client version in `uv.lock`.
-- `OPENAI_API_KEY` is only needed for `prepare.embed_queries` (read from the environment or `.env`).
+- `OPENAI_API_KEY` is only needed for `prepare.embed_queries`; copy `.env.example` to `.env`, fill it in and run with `uv run --env-file .env ...`.
