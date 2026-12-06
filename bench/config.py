@@ -1,0 +1,10 @@
+"""Filesystem paths shared by all scripts. Parameters live in each script, not here."""
+
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+DATA_DIR = ROOT / "data"
+RAW_DIR = DATA_DIR / "raw"  # original parquet shards from Hugging Face
+VECTORS_PATH = DATA_DIR / "vectors.npy"  # (1M, 1536) float32, rows in shuffled order
+CORPUS_PATH = DATA_DIR / "corpus.parquet"  # _id, title, text in the same row order

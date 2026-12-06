@@ -4,5 +4,8 @@ version = "0.1.0"
 description = "Measured trade-offs of vector search tuning in Qdrant: HNSW, quantization and embedding dimensions."
 requires-python = ">=3.13"
 dependencies = [
+    "huggingface-hub>=2.6.0",
+    "numpy>=2.5.5",
+    "pyarrow>=26.0.1",
     "qdrant-client>=1.20.0",
 ]

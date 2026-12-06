@@ -72,17 +72,27 @@ Conventions:
 
 ## Data preparation
 
-- Download the dataset from Hugging Face, keep `_id`, `title`, `text` and the embedding column.
-- Save vectors once as a single `float32` `.npy` file (1M × 1536 ≈ 6.1 GB), read with memmap.
-- Subsets: one fixed random permutation (seed 42); 10K / 100K / 1M are prefixes of it,
-  so smaller subsets are contained in larger ones.
+- Download the 26 parquet shards from Hugging Face (~9.5 GB) into `data/raw/`.
+- Save vectors once as a single `float32` `.npy` file (1M × 1536 ≈ 6.1 GB), read with memmap;
+  `_id`, `title`, `text` go to `data/corpus.parquet` in the same row order.
+- Subsets: rows are stored in one fixed random permutation (seed 42), so 10K / 100K / 1M are
+  simply the first N rows and smaller subsets are contained in larger ones.
+  Row index = Qdrant point id = ground truth index.
 - Lower dimensions: `v[:, :d]` then L2-normalize, computed on the fly.
 
 ## Queries
 
-- 1,000 queries are generated with an LLM (Claude) to match DBpedia entities, with a mix of types:
-  short keyword (`"german football club 19th century"`), natural question,
-  and longer descriptive queries.
+- 1,000 queries are generated with an LLM (Claude), written the way people search an
+  encyclopedia, not copied from document text. Stored in `queries/queries.jsonl`
+  as `{"id", "type", "topic", "text"}`, shuffled once (seed 42).
+- Three types: `keyword` 400 (1–7 words, `"croatian painter"`), `question` 350
+  (`"Who directed Psycho II?"`) and `descriptive` 250 (5–21 words, known-item style).
+  Some are lowercase or have typos, as real queries do.
+- Seven topics, weighted roughly like the corpus: person 280, place 220, work 150,
+  science 130, organization 100, event 80, culture 40.
+- Mix of specific long-tail entities (seen in a corpus sample) and broad, popular ones.
+  Short, broad queries have many near-equal neighbours, which is what makes
+  approximate search hard; documents reused as queries would make it look too easy.
 - `prepare/embed_queries.py` embeds them with `text-embedding-3-large` (`dimensions=1536`).
   Needs `OPENAI_API_KEY`; cost is a few cents. Run once, results are committed,
   so others can reproduce without an API key.
