@@ -16,7 +16,7 @@ This compares configurations of **one engine (Qdrant)**, not different databases
 
 | Item | Choice |
 |---|---|
-| Engine | Qdrant (Docker, pinned version) |
+| Engine | Qdrant `v1.20.3` (Docker, telemetry off), `qdrant-client` 1.20 |
 | Dataset | `Qdrant/dbpedia-entities-openai3-text-embedding-3-large-1536-1M` |
 | Embedding model | OpenAI `text-embedding-3-large`, 1536 dims |
 | Distance | Cosine (vectors are normalized) |
@@ -34,9 +34,10 @@ This compares configurations of **one engine (Qdrant)**, not different databases
 vector-search-benchmark/
 ├── README.md               # results summary, how to reproduce
 ├── PLAN.md                 # this file
-├── pyproject.toml
-├── docker-compose.yml      # Qdrant, pinned version, memory limit
-├── .gitignore              # data/, qdrant_storage/
+├── CLAUDE.md               # working rules for Claude Code
+├── pyproject.toml          # dependencies, locked in uv.lock
+├── docker-compose.yml      # Qdrant, pinned version
+├── .gitignore              # data/, qdrant_storage/, .venv/, .env
 ├── bench/                  # shared code (small modules, no framework)
 │   ├── config.py           # paths only
 │   ├── data.py             # load vectors, subsets, truncation
@@ -145,7 +146,7 @@ Each step ends with something committed and checked before moving on.
 
 | # | Step | Output | Done when |
 |---|---|---|---|
-| 0 | Repo setup | own `git init`, `pyproject.toml`, `docker-compose.yml`, `.gitignore` | Qdrant runs, client connects |
+| 0 | Repo setup | own `git init`, `pyproject.toml`, `uv.lock`, `docker-compose.yml`, `.gitignore`, `CLAUDE.md` | Qdrant runs, client connects |
 | 1 | Data + queries + ground truth | `data/`, `queries/` (incl. ground truth) | Shapes correct, vectors normalized, RAM metric source verified |
 | 2 | E1 scale | `results/e1_scale.csv` | Brute force recall = 1.0 |
 | 3 | E2 HNSW params | `results/e2_hnsw.csv` | Recall/QPS curve looks sane |

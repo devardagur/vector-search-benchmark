@@ -1,0 +1,8 @@
+[project]
+name = "vector-search-benchmark"
+version = "0.1.0"
+description = "Measured trade-offs of vector search tuning in Qdrant: HNSW, quantization and embedding dimensions."
+requires-python = ">=3.13"
+dependencies = [
+    "qdrant-client>=1.20.0",
+]

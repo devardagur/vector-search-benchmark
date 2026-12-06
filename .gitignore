@@ -1,0 +1,13 @@
+# Large local files
+data/
+qdrant_storage/
+
+# Python
+.venv/
+__pycache__/
+
+# Secrets
+.env
+
+# macOS
+.DS_Store
