@@ -102,6 +102,9 @@ Conventions:
 
 - Exact top-100 by dot product, computed in numpy in chunks (memory-safe on 16 GB).
 - One file per subset size. Always uses 1536-dim vectors, also for the dimension experiment.
+- Neighbours are crowded: at 1M the median score gap between the 10th and 11th neighbour
+  is ~0.003 and about a quarter of queries have a gap below 0.001. Float32 rounding can
+  swap such near-ties, so brute force in Qdrant may land just under recall 1.0.
 
 ## Measurement protocol (all experiments)
 
@@ -158,8 +161,8 @@ Each step ends with something committed and checked before moving on.
 | # | Step | Output | Done when |
 |---|---|---|---|
 | 0 | Repo setup | own `git init`, `pyproject.toml`, `uv.lock`, `docker-compose.yml`, `.gitignore`, `CLAUDE.md` | Qdrant runs, client connects |
-| 1 | Data + queries + ground truth | `data/`, `queries/` (incl. ground truth) | Shapes correct, vectors normalized, RAM metric source verified |
-| 2 | E1 scale | `results/e1_scale.csv` | Brute force recall = 1.0 |
+| 1 | Data + queries + ground truth | `data/`, `queries/` (incl. ground truth) | Shapes correct, vectors normalized, ground truth matches a full sort |
+| 2 | E1 scale | `results/e1_scale.csv` | RAM metric rises with loaded data; brute force recall ≈ 1.0 |
 | 3 | E2 HNSW params | `results/e2_hnsw.csv` | Recall/QPS curve looks sane |
 | 4 | E3 quantization | `results/e3_quantization.csv` | RAM drop measured, not only estimated |
 | 5 | E4 dimensions | `results/e4_dimensions.csv` | All 4 dims measured |
