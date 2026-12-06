@@ -114,14 +114,22 @@ Conventions:
 - QPS: queries / total wall time of a pass (single client).
 - Recall@10: overlap of returned top-10 with ground-truth top-10.
 - Build time: upload start → index green.
-- RAM: Qdrant's resident memory from its `/metrics` endpoint after warm-up
-  (to be verified in step 1; fallback: `docker stats`), plus a theoretical estimate.
+- RAM: resident memory (`VmRSS`) of the Qdrant process inside the container after the
+  measured passes, plus a theoretical estimate. Not `/metrics`: its `memory_*` gauges cover
+  only the allocator heap and miss the memory-mapped vector files (checked on 100K: heap
+  181 → 233 MB, VmRSS 313 → 1,578 MB after loading 614 MB of vectors).
+- Indexing: `indexing_threshold` is set to 1 KB so every segment gets an HNSW graph.
+  With Qdrant's default (10,000 KB) small segments, e.g. at 10K, stay unindexed and
+  "HNSW" search would silently be brute force.
 - Each result row records the Qdrant version and hardware.
 
 ### Result row (CSV columns)
 
-`experiment, n, dims, m, ef_construct, hnsw_ef, quantization, on_disk, rescore, oversampling,
-recall_at_10, p50_ms, p95_ms, p99_ms, qps, build_s, ram_mb`
+`experiment, method, n, dims, m, ef_construct, hnsw_ef, quantization, on_disk, rescore, oversampling,
+recall_at_10, p50_ms, p95_ms, p99_ms, qps, build_s, ram_mb, qdrant_version, hardware`
+
+`method` is `hnsw` or `exact` (brute force); an empty `hnsw_ef` means Qdrant's default
+(search ef = `ef_construct`).
 
 ## Experiments
 
