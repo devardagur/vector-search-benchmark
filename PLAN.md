@@ -114,10 +114,13 @@ Conventions:
 - QPS: queries / total wall time of a pass (single client).
 - Recall@10: overlap of returned top-10 with ground-truth top-10.
 - Build time: upload start → index green.
-- RAM: resident memory (`VmRSS`) of the Qdrant process inside the container after the
-  measured passes, plus a theoretical estimate. Not `/metrics`: its `memory_*` gauges cover
-  only the allocator heap and miss the memory-mapped vector files (checked on 100K: heap
-  181 → 233 MB, VmRSS 313 → 1,578 MB after loading 614 MB of vectors).
+- RAM: physical memory (`Pss`, from `/proc/<pid>/smaps_rollup`) of the Qdrant process
+  inside the container after the measured passes, plus a theoretical estimate.
+  Not `/metrics`: its `memory_*` gauges cover only the allocator heap and miss the
+  memory-mapped vector files (100K: heap 181 → 233 MB while 586 MB of vectors were loaded).
+  Not `VmRSS`: Qdrant maps each vector file twice and exact search touches the second
+  mapping, so VmRSS counts the same pages twice (100K: 1.15 → 1.75 GB after brute force,
+  while Pss and `docker stats` stayed at ~1.15 GB).
 - Indexing: `indexing_threshold` is set to 1 KB so every segment gets an HNSW graph.
   With Qdrant's default (10,000 KB) small segments, e.g. at 10K, stay unindexed and
   "HNSW" search would silently be brute force.

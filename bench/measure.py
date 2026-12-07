@@ -88,17 +88,20 @@ def run_queries(
 
 
 def ram_mb() -> float:
-    """Resident memory (VmRSS) of the Qdrant process inside its container, in MB.
+    """Physical memory (Pss) of the Qdrant process inside its container, in MB.
 
     Not /metrics: its memory_* gauges cover only the allocator heap. Qdrant keeps vectors
-    in memory-mapped files, which show up in VmRSS (as RssFile) but not in those gauges.
+    in memory-mapped files, which those gauges miss.
+    Not VmRSS: Qdrant maps each vector file twice, and exact search touches the second
+    mapping, so VmRSS counts the same pages twice (100K: 1.15 -> 1.75 GB after brute
+    force, while Pss and docker stats stayed at ~1.15 GB). Pss counts each page once.
     """
-    script = "grep ^VmRSS: $(grep -l ^qdrant$ /proc/[0-9]*/comm | sed s/comm/status/)"
+    script = "grep ^Pss: $(grep -l ^qdrant$ /proc/[0-9]*/comm | sed s/comm/smaps_rollup/)"
     out = subprocess.run(
         ["docker", "compose", "exec", "-T", "qdrant", "sh", "-c", script],
         cwd=ROOT, capture_output=True, text=True, check=True,
     ).stdout
-    return round(int(out.split()[1]) / 1024, 1)  # VmRSS is reported in kB
+    return round(int(out.split()[1]) / 1024, 1)  # Pss is reported in kB
 
 
 def environment(client: QdrantClient) -> dict:
