@@ -144,10 +144,16 @@ recall_at_10, p50_ms, p95_ms, p99_ms, qps, build_s, ram_mb, qdrant_version, hard
 
 ### E2 – HNSW parameters (question 2)
 
-- Grid on **100K**: `m` ∈ {8, 16, 32, 64} × `ef_construct` ∈ {64, 128, 256}
-  = 12 builds; each searched with `hnsw_ef` ∈ {16, 32, 64, 128, 256, 512}.
-- Confirm on **1M** with 2–3 chosen builds (1M builds are too slow for the full grid).
-- Figures: recall vs. QPS curve per build; build time vs. `m` / `ef_construct`.
+- Size: **1M**, float32, all in RAM; same size as E3 and E4, so the chosen params carry over directly.
+- Vary one build knob at a time around Qdrant's defaults (`m=16`, `ef_construct=100`, the E1 build):
+  `m` ∈ {8, 16, 32} at `ef_construct=100`, and `ef_construct` ∈ {64, 100, 256} at `m=16`
+  = 5 builds (~2–2.5 h estimated from E1's 15 min default 1M build).
+- Each build searched with `hnsw_ef` ∈ {16, 32, 64, 128, 256, 512} = 30 result rows.
+- Not a full grid: interactions (e.g. large `m` with small `ef_construct`) and `m=64`
+  (a ~1.5–2 h build) are left out; the question is what each knob does relative to the default.
+- The script is resumable: rows already in the CSV are skipped, so a crash costs at most one build.
+- Pick for E3/E4: the cheapest build + `hnsw_ef` that reaches recall@10 ≥ 0.99.
+- Figures: recall vs. QPS curve per build; build time and RAM per build.
 
 ### E3 – Quantization and rescoring (question 3)
 
@@ -174,7 +180,7 @@ Each step ends with something committed and checked before moving on.
 | 0 | Repo setup | own `git init`, `pyproject.toml`, `uv.lock`, `docker-compose.yml`, `.gitignore`, `CLAUDE.md` | Qdrant runs, client connects |
 | 1 | Data + queries + ground truth | `data/`, `queries/` (incl. ground truth) | Shapes correct, vectors normalized, ground truth matches a full sort |
 | 2 | E1 scale | `results/e1_scale.csv` | RAM metric rises with loaded data; brute force recall ≈ 1.0 |
-| 3 | E2 HNSW params | `results/e2_hnsw.csv` | Recall/QPS curve looks sane |
+| 3 | E2 HNSW params | `results/e2_hnsw.csv` | 30 rows on 1M; recall rises and QPS falls with `hnsw_ef` |
 | 4 | E3 quantization | `results/e3_quantization.csv` | RAM drop measured, not only estimated |
 | 5 | E4 dimensions | `results/e4_dimensions.csv` | All 4 dims measured |
 | 6 | Plots + README | `results/*.png`, README results | Reproducible from a clean clone |
@@ -184,7 +190,8 @@ Each step ends with something committed and checked before moving on.
 - **RAM (16 GB):** set Docker Desktop memory to ~10–12 GB. The float32 1M baseline is close to
   the limit; this is part of the story for E3.
 - **Disk:** dataset download + `.npy` + Qdrant storage need roughly 25–30 GB of free space.
-- **Time:** a 1M HNSW build may take tens of minutes on a laptop; hence the full E2 grid runs on 100K.
+- **Time:** a 1M HNSW build takes ~15 min with defaults (E1) and longer with larger `m` /
+  `ef_construct`; hence E2 varies one knob at a time instead of a full grid.
 - **Docker on macOS:** runs in a VM, so absolute latencies are higher than on Linux.
   Relative comparisons stay valid; the README will say so.
 - **On-disk vectors:** rescoring reads originals from disk; page cache affects latency.
