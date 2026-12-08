@@ -153,11 +153,16 @@ recall_at_10, p50_ms, p95_ms, p99_ms, qps, build_s, ram_mb, qdrant_version, hard
   (a ~1.5–2 h build) are left out; the question is what each knob does relative to the default.
 - The script is resumable: rows already in the CSV are skipped, so a crash costs at most one build.
 - Pick for E3/E4: the cheapest build + `hnsw_ef` that reaches recall@10 ≥ 0.99.
+- **Chosen (from `results/e2_hnsw.csv`): Qdrant's default build `m=16`, `ef_construct=100`,
+  searched with `hnsw_ef=128`** (recall@10 0.9922, 147 QPS, 856 s build). The default build
+  keeps E3/E4 builds short and leaves some recall margin for quantization and truncation.
+  `16/256` at `hnsw_ef=64` is faster (0.9923, 195 QPS) but its build takes 2.4× longer;
+  `32/100` at `hnsw_ef=64` sits exactly at 0.9900, too close to the threshold.
 - Figures: recall vs. QPS curve per build; build time and RAM per build.
 
 ### E3 – Quantization and rescoring (question 3)
 
-- Size: 1M, HNSW params picked from E2.
+- Size: 1M, HNSW params from E2: `m=16`, `ef_construct=100`, `hnsw_ef=128`.
 - Configs:
   - float32, all in RAM (baseline; close to the 16 GB limit)
   - scalar int8, quantized in RAM, originals on disk
@@ -167,7 +172,7 @@ recall_at_10, p50_ms, p95_ms, p99_ms, qps, build_s, ram_mb, qdrant_version, hard
 
 ### E4 – Dimensions (question 4)
 
-- Size: 1M, same HNSW params, float32.
+- Size: 1M, same HNSW params as E3 (`m=16`, `ef_construct=100`, `hnsw_ef=128`), float32.
 - Dims: 1536, 1024, 512, 256. Recall measured against the 1536-dim ground truth.
 - Figure: recall and RAM vs. dimensions.
 
