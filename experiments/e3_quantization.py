@@ -12,6 +12,9 @@ hnsw_ef=128, chosen in E2):
 Quantized configs are searched without rescoring and with rescoring at oversampling
 1, 2 and 4. Both are search-time settings, so one build serves all four rows.
 
+Qdrant is restarted after each build and before searching: pages written during a build
+stay mapped and would inflate the RAM of on-disk configs (see bench.qdrant.restart).
+
 Resumable: rows already in the CSV are skipped, so a crash or Ctrl-C costs at most one
 build. Delete the CSV to start over.
 
@@ -104,7 +107,8 @@ def main() -> None:
 
         print(f"{name}: building ...", flush=True)
         build_s = qdrant.build(client, N, DIMS, m=M, ef_construct=EF_CONSTRUCT, **build_params)
-        print(f"  built in {build_s:.0f}s", flush=True)
+        print(f"  built in {build_s:.0f}s, restarting Qdrant ...", flush=True)
+        client = qdrant.restart(N)  # drop build leftovers so RAM shows only the config's own
 
         for rescore, oversampling in todo:
             start = time.perf_counter()

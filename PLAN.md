@@ -183,6 +183,12 @@ recall_at_10, p50_ms, p95_ms, p99_ms, qps, build_s, ram_mb, qdrant_version, hard
   still ranked by the quantized score, so oversampling is only varied with rescoring on.
 - 5 builds, 2 + 3 × 4 = 14 result rows. Rescore and oversampling are search-time settings,
   so they need no rebuild. Resumable like E2.
+- Qdrant is restarted after each build, before searching. Pages written during a build stay
+  mapped in the Qdrant process and count in `Pss`, so on-disk configs would look bigger than
+  they are (100K binary 2-bit: 765 MB right after build, 500 MB after restart and search).
+  After a restart the collection reports grey until an (empty) collection update triggers
+  the optimizers; the script sends one and waits for green. E1/E2 were measured without a
+  restart, so their float32 RAM can differ slightly from E3's baseline.
 - Rescoring reads originals from disk; the pages it touches enter the page cache and count
   in `Pss`, so measured RAM can grow with rescoring. Read the RAM column with that in mind.
 - Left out: 1.5-bit binary, asymmetric query encoding, product quantization.

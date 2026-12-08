@@ -1,9 +1,11 @@
 """Create a collection, upload a subset and wait until indexing has finished."""
 
+import subprocess
 import time
 
 from qdrant_client import QdrantClient, models
 
+from bench.config import ROOT
 from bench.data import FULL_DIMS, corpus_batches
 
 COLLECTION = "bench"
@@ -68,6 +70,34 @@ def wait_until_indexed(client: QdrantClient, n: int, poll_s: float = 1.0) -> Non
         ):
             return
         time.sleep(poll_s)
+
+
+def restart(n: int, timeout_s: float = 300) -> QdrantClient:
+    """Restart the Qdrant container and wait until the collection is green again.
+
+    Pages written during a build stay mapped in the Qdrant process and count in Pss,
+    so RAM read right after a build is too high for on-disk configs (100K binary 2-bit:
+    765 MB after build, 500 MB after restart and search). A restart leaves only what the
+    config itself keeps in memory. After a restart the collection reports grey until an
+    update triggers the optimizers, so an empty update is sent to bring it back to green.
+    """
+    subprocess.run(
+        ["docker", "compose", "restart", "qdrant"],
+        cwd=ROOT, capture_output=True, text=True, check=True,
+    )
+    deadline = time.monotonic() + timeout_s
+    while True:
+        try:
+            client = connect()
+            client.get_collection(COLLECTION)
+            break
+        except Exception:
+            if time.monotonic() > deadline:
+                raise
+            time.sleep(1)
+    client.update_collection(COLLECTION, optimizers_config=models.OptimizersConfigDiff())
+    wait_until_indexed(client, n)
+    return client
 
 
 def build(client: QdrantClient, n: int, dims: int = FULL_DIMS, **params) -> float:
