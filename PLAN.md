@@ -163,11 +163,29 @@ recall_at_10, p50_ms, p95_ms, p99_ms, qps, build_s, ram_mb, qdrant_version, hard
 ### E3 – Quantization and rescoring (question 3)
 
 - Size: 1M, HNSW params from E2: `m=16`, `ef_construct=100`, `hnsw_ef=128`.
-- Configs:
-  - float32, all in RAM (baseline; close to the 16 GB limit)
-  - scalar int8, quantized in RAM, originals on disk
-  - binary, quantized in RAM, originals on disk
-- Quantized configs searched with `rescore` ∈ {off, on} × `oversampling` ∈ {1, 2, 4}.
+- Five steps of compression (vector bytes per point; 1M × 1536 dims):
+
+  | Config | Bits/dim | Vector size at 1M | vs. float32 | Originals |
+  |---|---|---|---|---|
+  | float32 (baseline) | 32 | ~6.1 GB | 1× | in RAM |
+  | float16 (storage datatype) | 16 | ~3.1 GB | 2× | in RAM, only copy |
+  | scalar int8 | 8 | ~1.5 GB | 4× | on disk |
+  | binary 2-bit | 2 | ~0.4 GB | 16× | on disk |
+  | binary 1-bit | 1 | ~0.2 GB | 32× | on disk |
+
+  These are arithmetic, not measurements; the HNSW graph and Qdrant's own memory come on top.
+- float16 is not quantization but a smaller storage type: a single copy, no rescoring.
+  It answers "is halving precision enough?" It is recorded as `quantization=float16`.
+- Quantized configs keep a second, compressed copy: quantized vectors pinned in RAM
+  (`memory=pinned`), originals on disk (`memory=cold`). Quantization saves RAM, not disk.
+- Quantized configs are searched with `rescore=off` (oversampling 1) and
+  `rescore=on` × `oversampling` ∈ {1, 2, 4}. Without rescoring the extra candidates are
+  still ranked by the quantized score, so oversampling is only varied with rescoring on.
+- 5 builds, 2 + 3 × 4 = 14 result rows. Rescore and oversampling are search-time settings,
+  so they need no rebuild. Resumable like E2.
+- Rescoring reads originals from disk; the pages it touches enter the page cache and count
+  in `Pss`, so measured RAM can grow with rescoring. Read the RAM column with that in mind.
+- Left out: 1.5-bit binary, asymmetric query encoding, product quantization.
 - Figure: RAM vs. recall, latency as a third dimension (label or second panel).
 
 ### E4 – Dimensions (question 4)
@@ -186,7 +204,7 @@ Each step ends with something committed and checked before moving on.
 | 1 | Data + queries + ground truth | `data/`, `queries/` (incl. ground truth) | Shapes correct, vectors normalized, ground truth matches a full sort |
 | 2 | E1 scale | `results/e1_scale.csv` | RAM metric rises with loaded data; brute force recall ≈ 1.0 |
 | 3 | E2 HNSW params | `results/e2_hnsw.csv` | 30 rows on 1M; recall rises and QPS falls with `hnsw_ef` |
-| 4 | E3 quantization | `results/e3_quantization.csv` | RAM drop measured, not only estimated |
+| 4 | E3 quantization | `results/e3_quantization.csv` | 14 rows on 1M; RAM drop measured, not only estimated |
 | 5 | E4 dimensions | `results/e4_dimensions.csv` | All 4 dims measured |
 | 6 | Plots + README | `results/*.png`, README results | Reproducible from a clean clone |
 

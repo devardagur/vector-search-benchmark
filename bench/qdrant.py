@@ -24,14 +24,22 @@ def create_collection(
     ef_construct: int = 100,
     on_disk: bool = False,
     quantization: models.QuantizationConfig | None = None,
+    datatype: models.Datatype | None = None,
 ) -> None:
-    """(Re)create the benchmark collection. Defaults are Qdrant's own HNSW defaults."""
+    """(Re)create the benchmark collection. Defaults are Qdrant's own HNSW defaults.
+
+    on_disk keeps the original vectors on disk (memory=cold: loaded only when touched);
+    otherwise Qdrant's default placement (memory=cached: preloaded into RAM).
+    """
     if client.collection_exists(COLLECTION):
         client.delete_collection(COLLECTION)
     client.create_collection(
         COLLECTION,
         vectors_config=models.VectorParams(
-            size=dims, distance=models.Distance.COSINE, on_disk=on_disk
+            size=dims,
+            distance=models.Distance.COSINE,
+            memory=models.Memory.COLD if on_disk else None,
+            datatype=datatype,
         ),
         hnsw_config=models.HnswConfigDiff(m=m, ef_construct=ef_construct),
         optimizers_config=models.OptimizersConfigDiff(indexing_threshold=INDEXING_THRESHOLD_KB),
