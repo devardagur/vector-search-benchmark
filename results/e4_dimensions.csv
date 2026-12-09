@@ -1,0 +1,5 @@
+experiment,method,n,dims,m,ef_construct,hnsw_ef,quantization,on_disk,rescore,oversampling,recall_at_10,p50_ms,p95_ms,p99_ms,qps,build_s,ram_mb,qdrant_version,hardware
+e4_dimensions,hnsw,1000000,1536,16,100,128,none,False,,,0.9927,6.984,8.859,15.526,138.3,844.6,6323.0,1.20.3,"Apple M1, 16 GB"
+e4_dimensions,hnsw,1000000,1024,16,100,128,none,False,,,0.8946,5.506,6.447,6.771,182.5,603.3,4352.6,1.20.3,"Apple M1, 16 GB"
+e4_dimensions,hnsw,1000000,512,16,100,128,none,False,,,0.7839,3.689,4.336,4.501,271.3,370.3,2453.0,1.20.3,"Apple M1, 16 GB"
+e4_dimensions,hnsw,1000000,256,16,100,128,none,False,,,0.6402,2.749,3.409,3.913,359.4,237.7,1501.4,1.20.3,"Apple M1, 16 GB"
