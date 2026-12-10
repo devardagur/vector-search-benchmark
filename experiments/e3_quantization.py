@@ -19,7 +19,7 @@ Resumable: rows already in the CSV are skipped, so a crash or Ctrl-C costs at mo
 build. Delete the CSV to start over.
 
 Output: results/e3_quantization.csv (one row per config and search setting).
-Run:    caffeinate -i uv run python -m experiments.e3_quantization   (~1.5-2 h; keeps the Mac awake)
+Run:    caffeinate -i uv run python -m experiments.e3_quantization   (~40 min plus restarts; keeps the Mac awake)
 """
 
 import csv

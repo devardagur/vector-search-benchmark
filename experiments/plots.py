@@ -371,7 +371,9 @@ def memory_tradeoff() -> None:
             label="Quantization / float16 (E3, all 1536 dims)")
     place = {  # (dx, dy, ha): alternate above/below so neighbouring labels do not collide
         "none": (-6, 12, "right"), "float16": (0, -12, "center"), "int8": (10, 12, "left"),
-        "binary_2bit": (0, 12, "center"), "binary_1bit": (8, -12, "left"),
+        # The two binary points sit close together: the left one (1-bit) is labelled above,
+        # the right one (2-bit) below, each with a leader line to its own point.
+        "binary_1bit": (-55, 16, "left"), "binary_2bit": (10, -16, "left"),
     }
     for r in quant:
         q = r["quantization"]
@@ -386,8 +388,10 @@ def memory_tradeoff() -> None:
         else:
             text = f"{e3_label(r)}\n{ram:.1f} GiB, recall {recall:.4f}"
         dx, dy, ha = place[q]
+        leader = {"arrowstyle": "-", "color": MUTED, "lw": 0.6, "shrinkB": 5}
         ax.annotate(text, (ram, recall), textcoords="offset points", xytext=(dx, dy), ha=ha,
-                    va="bottom" if dy > 0 else "top", fontsize=8.5, color=TEXT)
+                    va="bottom" if dy > 0 else "top", fontsize=8.5, color=TEXT,
+                    arrowprops=leader if q.startswith("binary") else None)
     ax.axhline(0.99, color=MUTED, lw=0.8, ls="--")
     ax.text(4.5, 0.986, "0.99: target for picking E3 points", fontsize=7.5,
             color=MUTED, ha="left", va="top")

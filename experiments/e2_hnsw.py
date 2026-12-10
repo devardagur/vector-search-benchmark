@@ -8,7 +8,7 @@ Resumable: rows already in the CSV are skipped, so a crash or Ctrl-C costs at mo
 build. Delete the CSV to start over.
 
 Output: results/e2_hnsw.csv (one row per build and hnsw_ef).
-Run:    caffeinate -i uv run python -m experiments.e2_hnsw   (~2-2.5 h; keeps the Mac awake)
+Run:    caffeinate -i uv run python -m experiments.e2_hnsw   (~1 h 40 min; keeps the Mac awake)
 """
 
 import csv

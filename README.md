@@ -128,9 +128,9 @@ of what Qdrant holds in memory. Three ways to shrink it:
   queries (4.8 vs. 7.0 ms).
 - **int8 with rescoring** keeps recall (0.9926) in 2.0 GiB (up to 2.2 GiB while rescoring),
   about a third of float32. Without rescoring, recall drops to 0.977.
-- **Binary alone is not enough:** it finds only 72–78% of the top 10. Rescoring with
-  oversampling ×2–×4 brings it back to about 0.99, at 0.7–0.9 GiB before rescoring and up to
-  1.4–1.7 GiB while rescoring.
+- **Binary alone is not enough:** it finds only 72–78% of the top 10. Rescoring brings it
+  back: 2-bit reaches 0.99 at oversampling ×2 (0.9 GiB, up to 1.4 GiB while rescoring),
+  1-bit gets to 0.9898 at ×4 (0.7 GiB, up to 1.7 GiB while rescoring).
 - **Bonus: quantized search is faster.** int8 answers in 2.9 ms vs. 7.0 ms for float32. All
   quantized configs land at 2.5–2.9 ms, where the fixed cost of Docker and gRPC dominates, so
   the differences between them are noise.
@@ -254,13 +254,13 @@ uv sync
 uv run python -m prepare.download_data        # ~9.5 GB download -> data/vectors.npy
 ```
 
-**2. Run the experiments** (`caffeinate -i` keeps a Mac awake). Rough run times on the setup above:
+**2. Run the experiments** (`caffeinate -i` keeps a Mac awake):
 
 ```bash
-caffeinate -i uv run python -m experiments.e1_scale          # question 1, ~1 h (1M brute force is slow)
-caffeinate -i uv run python -m experiments.e2_hnsw           # question 2, ~2-2.5 h, resumable
-caffeinate -i uv run python -m experiments.e3_quantization   # question 3, ~1 h, resumable
-caffeinate -i uv run python -m experiments.e4_dimensions     # question 4, ~40 min, resumable
+caffeinate -i uv run python -m experiments.e1_scale          # question 1 (1M brute force is slow)
+caffeinate -i uv run python -m experiments.e2_hnsw           # question 2, resumable
+caffeinate -i uv run python -m experiments.e3_quantization   # question 3, resumable
+caffeinate -i uv run python -m experiments.e4_dimensions     # question 4, resumable
 uv run python -m experiments.plots                           # figures + README tables
 ```
 
