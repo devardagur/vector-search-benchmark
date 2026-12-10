@@ -58,7 +58,7 @@ vector-search-benchmark/
 │   ├── queries.jsonl       # id, text, type
 │   ├── embeddings.npy      # 1000 x 1536 float32 (~6 MB)
 │   └── ground_truth_{10k,100k,1m}.npy   # 1000 x 100 int32 (~400 KB each)
-├── results/                # committed, per experiment: eN_name.csv + eN_name.png
+├── results/                # committed, per experiment: eN_name.csv + eN_name.png, plus memory_tradeoff.png
 └── data/                   # NOT committed, downloaded dataset + .npy vectors
 ```
 
@@ -70,6 +70,7 @@ Conventions:
 - Script names match experiment names (E1 → `e1_scale.py`).
 - `bench/config.py` holds paths only; each experiment's parameter grid lives at the top of its own file.
 - Running and plotting are separate: `plots.py` reads the CSVs, so figures can be redrawn without re-running.
+  It also prints the README's Markdown tables from the CSVs, so no number is typed by hand.
 
 ## Data preparation
 
@@ -158,7 +159,9 @@ recall_at_10, p50_ms, p95_ms, p99_ms, qps, build_s, ram_mb, qdrant_version, hard
   keeps E3/E4 builds short and leaves some recall margin for quantization and truncation.
   `16/256` at `hnsw_ef=64` is faster (0.9923, 195 QPS) but its build takes 2.4× longer;
   `32/100` at `hnsw_ef=64` sits exactly at 0.9900, too close to the threshold.
-- Figures: recall vs. QPS curve per build; build time and RAM per build.
+- Figures: recall vs. QPS curve per build (recall on a logit axis, since most points sit
+  between 0.98 and 1.0); build time per build. RAM varies by only ~2%
+  between builds, so it is reported in the table, not plotted.
 
 ### E3 – Quantization and rescoring (question 3)
 
@@ -181,6 +184,13 @@ recall_at_10, p50_ms, p95_ms, p99_ms, qps, build_s, ram_mb, qdrant_version, hard
 - Quantized configs are searched with `rescore=off` (oversampling 1) and
   `rescore=on` × `oversampling` ∈ {1, 2, 4}. Without rescoring the extra candidates are
   still ranked by the quantized score, so oversampling is only varied with rescoring on.
+- Oversampling is applied per segment: Qdrant searches each segment separately, each returns
+  `limit × oversampling` candidates, and with rescoring the merge ranks all of them by exact
+  score. So rescore ×1 already rescores 10 × (number of segments) candidates and raises recall.
+  Checked at 100K, binary 1-bit, `hnsw_ef=128`, 300 queries: with 4 segments, recall 0.6837
+  without rescoring vs. 0.9147 with rescore ×1 (top-10 set identical for 1% of queries);
+  with all points in one segment, 0.6840 vs. 0.6840 (identical for 100%). The segment count
+  of the 1M E3 collections was not recorded (Qdrant's default derives it from the CPU count).
 - 5 builds, 2 + 3 × 4 = 14 result rows. Rescore and oversampling are search-time settings,
   so they need no rebuild. Resumable like E2.
 - Qdrant is restarted after each build, before searching. Pages written during a build stay
@@ -192,13 +202,21 @@ recall_at_10, p50_ms, p95_ms, p99_ms, qps, build_s, ram_mb, qdrant_version, hard
 - Rescoring reads originals from disk; the pages it touches enter the page cache and count
   in `Pss`, so measured RAM can grow with rescoring. Read the RAM column with that in mind.
 - Left out: 1.5-bit binary, asymmetric query encoding, product quantization.
-- Figure: RAM vs. recall, latency as a third dimension (label or second panel).
+- Figure: two panels with one row per config. RAM bars (before rescoring, plus the rescoring
+  upper bound in a lighter shade) and recall per search setting, each setting on its own
+  sub-row and recall on a logit axis, since several settings land at almost the same recall. Latency is in the table only:
+  all quantized configs land at 2.5–2.9 ms, where Docker/gRPC overhead dominates.
 
 ### E4 – Dimensions (question 4)
 
 - Size: 1M, same HNSW params as E3 (`m=16`, `ef_construct=100`, `hnsw_ef=128`), float32.
 - Dims: 1536, 1024, 512, 256. Recall measured against the 1536-dim ground truth.
 - Figure: recall and RAM vs. dimensions.
+- Combined figure `memory_tradeoff.png`: E3 (one point per config: the first search setting
+  reaching recall 0.99, else its best) and E4 on one RAM-vs-recall chart. It answers "at the
+  same RAM budget, compress the numbers or cut dimensions?" E3 points sit at the RAM measured
+  before any rescoring, the same kind of number as E4's; the rescoring upper bound is in the
+  labels. Otherwise binary 1-bit (shown at x4) would look bigger than binary 2-bit (at x2).
 
 ## Steps
 
